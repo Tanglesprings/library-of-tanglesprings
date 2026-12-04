@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.auth import require_role
@@ -53,7 +53,11 @@ def printer_worker(
     if job is None:
         return Response(status_code=204)
     try:
-        output = section_label_pdf.render(json.loads(job["labels"]), message.widthMm, message.heightMm)
+        payload = json.loads(job["labels"])
+        # Older queue rows contain only the list of names.
+        if isinstance(payload, list):
+            payload = {"names": payload}
+        output = section_label_pdf.render(message.widthMm, message.heightMm, **payload)
     except Exception:
         logger.exception("Could not render section print job %s", job["id"])
         with get_db() as db:
@@ -65,20 +69,28 @@ def printer_worker(
 @router.post("/labels/sections/jobs")
 def queue_sections(
     request: Request, job_id: UUID = Form(...), labels: str = Form(..., max_length=170_000),
+    copies: int = Form(1, ge=1, le=300),
+    decoration: Literal["rules", "plain"] = Form("rules"),
+    letter_case: Literal["upper", "original"] = Form("upper"),
     _=Depends(require_role("editor")),
 ):
     try:
         names = json.loads(labels)
     except ValueError:
         names = None
-    if not section_printing.valid_labels(names):
-        raise HTTPException(400, "Choose between 1 and 300 section labels, up to 100 characters each.")
+    if not section_printing.valid_labels(names) or len(names) * copies > 300:
+        raise HTTPException(400, "Choose up to 300 labels total, with at most 100 characters per label.")
     with get_db() as db:
         if not get_setting(db, section_printing.WORKER_DIGEST):
             raise HTTPException(503, "The ww-node DYMO is awaiting pairing.")
-        if not section_printing.enqueue(db, str(job_id), request.state.user["id"], names):
+        if not section_printing.enqueue(db, str(job_id), request.state.user["id"], {
+            "names": names * copies, "decoration": decoration, "letter_case": letter_case,
+        }):
             raise HTTPException(409, "Print job ID already exists.")
-    return RedirectResponse(f"/labels/sections/jobs/{job_id}", status_code=303)
+    status_url = f"/labels/sections/jobs/{job_id}"
+    if request.headers.get("Accept") == "application/json":
+        return JSONResponse({"status_url": status_url}, status_code=202)
+    return RedirectResponse(status_url, status_code=303)
 
 
 @router.get("/labels/sections/jobs/{job_id}")
@@ -92,7 +104,13 @@ def section_job(request: Request, job_id: UUID, _=Depends(require_role("editor")
         ).fetchone()
     if job is None:
         raise HTTPException(404, "Section print job not found.")
+    payload = json.loads(job["labels"])
+    count = len(payload if isinstance(payload, list) else payload["names"])
+    if request.headers.get("Accept") == "application/json":
+        return JSONResponse({
+            "status": job["display_status"], "spool_id": job["spool_id"], "count": count,
+        }, headers={"Cache-Control": "no-store"})
     template = "fragments/section_print_status.html" if request.headers.get("HX-Request") else "section_print_job.html"
     return request.app.state.templates.TemplateResponse(
-        request, template, {"job": job, "count": len(json.loads(job["labels"]))},
+        request, template, {"job": job, "count": count},
     )

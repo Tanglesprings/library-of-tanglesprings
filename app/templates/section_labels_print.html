@@ -3,33 +3,65 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Print section labels · Library of Tanglesprings</title>
+    <title>Section label preview · Library of Tanglesprings</title>
     <link rel="stylesheet" href="/static/brand/section-labels.css">
-    <style>
-        @page { size: {{ width }}mm {{ height }}mm; margin: 0; }
-        .section-label { width: {{ width }}mm; height: {{ height }}mm; }
-    </style>
+    <style id="print-size">@page { size: {{ width }}mm {{ height }}mm; margin: 0; }</style>
 </head>
 <body>
-    <header class="print-controls">
-        <h1>Section labels</h1>
-        {% if printer_paired %}
-        <form action="/labels/sections/jobs" method="post" class="dymo-print-form">
+    <main class="workspace">
+        <header class="page-heading">
+            <h1>Section label preview</h1>
+            <a href="/labels/sections">New labels</a>
+        </header>
+        <form id="label-settings" action="/labels/sections/jobs" method="post"
+              data-stock-width="{{ printer_width }}" data-stock-height="{{ printer_height }}">
             <input type="hidden" name="job_id" value="{{ job_id }}">
             <input type="hidden" name="labels" value="{{ label_names | tojson | forceescape }}">
-            <button type="submit">Print on DYMO</button>
+            <div class="settings">
+                <label>Stock
+                    <select id="stock">
+                        <option value="roll">DYMO roll · {{ '%g'|format(printer_width) }} × {{ '%g'|format(printer_height) }} mm</option>
+                        <option value="89x28">89 × 28 mm</option>
+                        <option value="54x25">54 × 25 mm</option>
+                        <option value="custom" {% if (width, height) != (printer_width, printer_height) %}selected{% endif %}>Custom size</option>
+                    </select>
+                </label>
+                <div class="dimensions" hidden>
+                    <label>Width (mm)<input id="label-width" type="number" min="15" max="210" step="any" required value="{{ width }}"></label>
+                    <label>Height (mm)<input id="label-height" type="number" min="10" max="160" step="any" required value="{{ height }}"></label>
+                </div>
+                <label>Style
+                    <select name="decoration"><option value="rules">Divider lines</option><option value="plain">Plain</option></select>
+                </label>
+                <label>Letter case
+                    <select name="letter_case"><option value="upper">Uppercase</option><option value="original">As entered</option></select>
+                </label>
+                <label>Copies per label
+                    <input type="number" name="copies" min="1" max="{{ 300 // label_names|length }}" step="1" required value="1">
+                </label>
+            </div>
+            {% if printer_paired %}
+            <p class="printer-note" id="printer-note">{{ 'DYMO worker online.' if printer_online else 'DYMO worker offline. Jobs stay queued until it reconnects.' }}</p>
+            {% endif %}
+            <div class="actions">
+                {% if printer_paired %}<button id="print-dymo" type="submit">Print on DYMO</button>{% endif %}
+                <button id="print-local" type="button">Print from browser</button>
+            </div>
+            <p id="job-status" role="status" aria-live="polite" aria-atomic="true"></p>
         </form>
-        <p>DYMO roll · {{ '%g'|format(printer_width) }} × {{ '%g'|format(printer_height) }} mm. {% if printer_online %}ww-node is online.{% else %}The job will queue until ww-node is online.{% endif %}</p>
-        {% endif %}
-        <button type="button" data-print-page>Print locally</button>
-        <a href="/labels/sections">New labels</a>
-    </header>
-    <main>
-        {% for name, size in labels %}
-        <div class="section-label" style="font-size: {{ size|round(2) }}mm">{{ name }}</div>
-        {% endfor %}
+        <section class="proof" aria-labelledby="preview-heading">
+            <div class="proof-header">
+                <h2 id="preview-heading">Preview</h2>
+                <span id="label-count">{{ label_names|length }} labels</span>
+            </div>
+            <div id="label-preview" class="labels" style="--label-width: {{ width }}mm; --label-height: {{ height }}mm">
+                {% for name, size in labels %}
+                <div class="section-label" style="--text-size: {{ size|round(2) }}mm"><span>{{ name }}</span></div>
+                {% endfor %}
+            </div>
+        </section>
     </main>
     <script src="/static/js/csrf.js"></script>
-    <script src="/static/js/labels.js"></script>
+    <script src="/static/js/section-labels.js"></script>
 </body>
 </html>

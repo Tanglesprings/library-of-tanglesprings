@@ -29,7 +29,10 @@ def _fit(text: str, width: float, height: float, font: str):
     return max(map(fit, breaks), key=lambda candidate: candidate[0])
 
 
-def render(names: list[str], width_mm: float, height_mm: float) -> bytes:
+def render(
+    width_mm: float, height_mm: float, names: list[str],
+    decoration: str = "rules", letter_case: str = "upper",
+) -> bytes:
     output = BytesIO()
     page_width, page_height = width_mm * mm, height_mm * mm
     width, height = max(page_width, page_height), min(page_width, page_height)
@@ -41,9 +44,11 @@ def render(names: list[str], width_mm: float, height_mm: float) -> bytes:
             canvas.translate(page_width, 0)
             canvas.rotate(90)
         canvas.setLineWidth(0.65)
-        for y in (2.5 * mm, height - 2.5 * mm):
-            canvas.line(3 * mm, y, width - 3 * mm, y)
-        size, lines = _fit(" ".join(name.upper().split()), width - 8 * mm, height - 7 * mm, font)
+        if decoration == "rules":
+            for y in (2.5 * mm, height - 2.5 * mm):
+                canvas.line(3 * mm, y, width - 3 * mm, y)
+        text = name.upper() if letter_case == "upper" else name
+        size, lines = _fit(" ".join(text.split()), width - 8 * mm, height - 7 * mm, font)
         canvas.setFont(font, size)
         for index, line in enumerate(reversed(lines)):
             baseline = height / 2 + (index - (len(lines) - 1) / 2) * size * 1.12 - size * 0.35

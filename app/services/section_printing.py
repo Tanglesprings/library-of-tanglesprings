@@ -39,10 +39,10 @@ def worker_authorized(db, header: str) -> bool:
     ))
 
 
-def enqueue(db, job_id: str, user_id: int, names: list[str]) -> bool:
+def enqueue(db, job_id: str, user_id: int, payload: dict) -> bool:
     db.execute(
         "INSERT OR IGNORE INTO section_label_jobs (id, requested_by, labels) VALUES (?, ?, ?)",
-        (job_id, user_id, json.dumps(names, ensure_ascii=False)),
+        (job_id, user_id, json.dumps(payload, ensure_ascii=False)),
     )
     return db.execute(
         "SELECT 1 FROM section_label_jobs WHERE id = ? AND requested_by = ?", (job_id, user_id),

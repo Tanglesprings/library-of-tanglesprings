@@ -61,3 +61,26 @@ def test_section_preview_tracks_the_stock_reported_by_the_worker(admin_client, c
     preview = admin_client.post("/labels/sections", data={"section_names": "Mystery"}).text
     assert "size: 57.15mm 31.75mm" in preview
     assert "57.15 × 31.75 mm" in preview
+
+
+def test_preview_prints_copies_and_tracks_job_without_redirect(admin_client, client, db):
+    key = "c" * 43
+    set_setting(db, WORKER_DIGEST, hashlib.sha256(key.encode()).hexdigest())
+    db.commit()
+    headers = {"Accept": "application/json"}
+    form = {
+        "job_id": str(uuid4()), "labels": json.dumps(["Mixed Case", "Mystery"]),
+        "copies": 2, "decoration": "plain", "letter_case": "original",
+    }
+    over_limit = admin_client.post("/labels/sections/jobs", headers=headers, data={**form, "copies": 151})
+    assert over_limit.status_code == 400
+    result = admin_client.post("/labels/sections/jobs", headers=headers, data=form)
+    assert result.status_code == 202
+    url = result.json()["status_url"]
+    assert admin_client.get(url, headers=headers).json() == {"status": "queued", "spool_id": None, "count": 4}
+
+    claim = {"type": "claim", "queue": "DYMO_LabelWriter_450_Turbo", "widthMm": 57.15, "heightMm": 31.75}
+    job = client.post("/api/label-printer", json=claim, headers={"Authorization": f"Bearer {key}"})
+    assert job.status_code == 200
+    assert base64.b64decode(job.json()["pdf"]).count(b"/Type /Page\n") == 4
+    assert admin_client.get(url, headers=headers).json()["status"] == "sending"
