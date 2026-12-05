@@ -219,3 +219,32 @@ def test_a_password_change_leaves_the_token_working(client, viewer_user, db):
     client.cookies.clear()
     assert client.get(STATS, headers=_bearer(token)).status_code == 200
 
+
+
+def test_catalog_search_returns_live_owned_metadata_only(client, viewer_user, db):
+    from tests.conftest import _insert_item
+
+    path = "/api/v1/catalog/search"
+    token = _token_for(db, viewer_user)
+    client.cookies.clear()
+    assert client.get(path, params={"q": "Dune"}).status_code == 401
+    assert client.get(path, params={"q": "Dune"}, headers=_bearer(token)).json()["items"] == []
+
+    _insert_item(db, title="Dune", authors="Frank Herbert", isbn="9780441172719", owned=1)
+    _insert_item(db, title="Dune Wishlist", isbn="9780000000101", owned=0, wishlisted=True)
+    removed = _insert_item(db, title="Dune Removed", isbn="9780000000102", owned=1)
+    db.execute("UPDATE items SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", (removed,))
+    db.execute("COMMIT")
+
+    resp = client.get(path, params={"q": "Dune Herbert"}, headers=_bearer(token))
+    assert resp.status_code == 200
+    assert resp.headers["cache-control"] == "no-store"
+    assert resp.json() == {
+        "items": [{"title": "Dune", "authors": "Frank Herbert", "media_type": "book"}],
+        "has_more": False,
+    }
+    resp = client.get(path, params={"q": "Dune"}, headers=_bearer(token))
+    assert [item["title"] for item in resp.json()["items"]] == ["Dune"]
+
+    off("api")
+    assert_json_403(client.get(path, params={"q": "Dune"}, headers=_bearer(token)), "api", "API tokens")
