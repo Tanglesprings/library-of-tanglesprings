@@ -108,6 +108,8 @@
     {% endif %}
 </div>
 
+{% elif status == 'retail_review' %}
+{% include "fragments/retail_review.html" %}
 {% elif status == 'not_found' %}
 <div class="scan-result bg-shelf-card rounded-lg border border-shelf-border p-4"
      data-scan-status="{{ status }}" x-data="manualAddForm">
@@ -260,6 +262,10 @@
             {{ _('Add it by hand') }}
         </button>
         {% endif %}
+        {% endif %}
+
+        {% if item_id and status in ('added', 'wishlisted', 'duplicate', 'restored', 'promoted') %}
+        <a href="/item/{{ item_id }}/edit?from=scan" class="inline-block mt-1 py-2 text-sm text-shelf-accent2 underline">{{ _('Edit details') }}</a>
         {% endif %}
 
         {# Enrichment notice slot (issue #36 T5) — thin metadata and/or a

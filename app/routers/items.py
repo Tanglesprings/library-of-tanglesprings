@@ -217,6 +217,7 @@ async def scan_isbn(
     legacy_supplement: str = Form(""),
     tags: str = Form(""), reading_status: str = Form(""),
     audit_id: str = Form(""),
+    review_retail: bool = Form(False),
     _=Depends(require_role("editor")),
 ):
     """Thin wrapper: whatever `_scan_isbn_inner` files takes the default tags and reading status in its own transaction (G118)."""
@@ -229,7 +230,8 @@ async def scan_isbn(
         with tags_svc.default_tags(tags), item_write.default_reading_status(reading_status):
             return await _scan_isbn_inner(request, isbn, media_type, location_id, platform, mode,
                                           borrower_id, legacy_confirm_isbn13, legacy_supplement, tags,
-                                          reading_status, audit_id, loan_notes, return_location_id)
+                                          reading_status, audit_id, loan_notes, return_location_id,
+                                          review_retail=review_retail is True)
     except item_write.InvalidReadingStatus as e:
         return request.app.state.templates.TemplateResponse(
             request, "fragments/scan_result.html", {"status": "error", "isbn": isbn, "message": str(e)})
@@ -237,7 +239,7 @@ async def scan_isbn(
 
 async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mode, borrower_id,
                             legacy_confirm_isbn13, legacy_supplement, tags, reading_status, audit_id=None,
-                            loan_notes="", return_location_id=None):
+                            loan_notes="", return_location_id=None, review_retail=False):
     """Scan a barcode: mode-aware dispatch for add, lend, return, move, inventory, lookup, quick_rate."""
     templates = request.app.state.templates
     raw = isbn.strip()
@@ -456,6 +458,7 @@ async def _scan_isbn_inner(request, isbn, media_type, location_id, platform, mod
                 location_id,
                 platform or None,
                 mode=mode,
+                review={"tags": tags, "reading_status": reading_status} if review_retail else None,
             )
 
         # Normalize the ISBN, then check its digit — before any provider call,
@@ -721,6 +724,8 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         pub_year = None
 
     platform = (form.get("platform") or "").strip() or None
+    if form.get("retail_review") == "true" and media_type != "video_game":
+        platform = None
     language = form.get("language", "").strip() or None
 
     # #19 "copy from" prefill: series_name + location_id are optional and
@@ -745,7 +750,12 @@ async def manual_add(request: Request, _=Depends(require_role("editor"))):
         # The duplicate guard and the insert (or the promotion below) share
         # one write lock, taken before the guard reads (G18).
         db.execute("BEGIN IMMEDIATE")
-        existing = _find_duplicate_item(db, isbn13, upc_code, media_type)
+        if form.get("retail_review") == "true" and upc_code:
+            existing = db.execute(
+                "SELECT id, title FROM items_live WHERE upc = ?", (upc_code,)
+            ).fetchone()
+        else:
+            existing = _find_duplicate_item(db, isbn13, upc_code, media_type)
         if existing is None:
             # Wishlist intent rides the insert, not a second transaction: a
             # restoring funnel has to be told it, and the demote this

@@ -37,7 +37,7 @@ var SCAN_WARN_STATUSES = [
 // the barcode named, which is the correct outcome, not a warning.
 // 'periodical_confirm' is a 977 scan waiting for the user to confirm the
 // publication and issue: nothing is filed yet, so neither success nor error.
-var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm'];
+var SCAN_INFO_STATUSES = ['elsewhere', 'periodical_confirm', 'retail_review'];
 
 function scanCardOutcome(root) {
     if (!root) return null;
@@ -309,6 +309,12 @@ document.body.addEventListener('htmx:afterRequest', function (evt) {
     var ok = evt.detail.successful;
     if (action === 'clear-scan-input') {
         var input = el.querySelector('input[name="isbn"]');
+        var review = ok && evt.detail.target && evt.detail.target.firstElementChild;
+        if (review && review.hasAttribute('data-retail-review')) {
+            if (input) input.value = '';
+            focusRetailReview(review);
+            return;
+        }
         if (input) { input.value = ''; input.focus(); }
         // This handler is the SOLE owner of the typed-scan toast: /api/scan
         // sets no HX-Trigger on any branch, so nothing else toasts here.

@@ -11,6 +11,9 @@
         <p class="text-xs text-shelf-muted" data-scan-detail>
             {% if newly_added %}{{ _('Added and shelved at %(place)s', place=location_name) }}{% elif was_wishlist %}{{ _('Moved from wishlist and shelved at %(place)s', place=location_name) }}{% else %}{{ _('Shelved at %(place)s', place=location_name) }}{% endif %}{% if copy_number and copy_number > 1 %} · {{ _('copy %(n)s', n=copy_number) }}{% endif %}
         </p>
+        {% if newly_added %}
+        <a href="/item/{{ item_id }}/edit?from=shelf-fill" class="inline-block mt-1 py-2 text-sm text-shelf-accent2 underline">{{ _('Edit details') }}</a>
+        {% endif %}
     </div>
     {% if position_order %}
     {# The position is what makes this Shelf Fill rather than Scan's Move mode:

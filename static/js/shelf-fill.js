@@ -123,6 +123,12 @@ function shelfFillPage() {
                 var tmp = document.createElement('div');
                 tmp.innerHTML = html;
                 var outcome = scanCardOutcome(tmp.querySelector('.scan-result'));
+                if (outcome && outcome.status === 'retail_review') {
+                    this.scanLoading = false;
+                    focusRetailReview(results.firstElementChild);
+                    return;
+                }
+
                 this.scanResult = {
                     ok: outcome && outcome.ok,
                     warn: outcome && outcome.warn,

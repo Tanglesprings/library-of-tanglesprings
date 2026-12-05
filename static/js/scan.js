@@ -475,6 +475,12 @@ function scanPage() {
                 var tmp = document.createElement('div');
                 tmp.innerHTML = html;
                 var outcome = scanCardOutcome(tmp.querySelector('.scan-result'));
+                if (outcome && outcome.status === 'retail_review') {
+                    this.scanLoading = false;
+                    focusRetailReview(results.firstElementChild);
+                    return;
+                }
+
 
                 // Both legacy cards require the user's interaction with the
                 // card below the camera — an ambiguous choice, or the five

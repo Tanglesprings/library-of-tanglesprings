@@ -257,6 +257,7 @@ async def shelf_fill_scan(
     legacy_confirm_isbn13: str = Form(""),
     legacy_supplement: str = Form(""),
     tags: str = Form(""),
+    review_retail: bool = Form(False),
     _=Depends(require_role("editor")),
     __=Depends(require_feature("shelf_fill")),
 ):
@@ -318,8 +319,31 @@ async def shelf_fill_scan(
         legacy_supplement=legacy_supplement,
         tags=tags,
         reading_status="",
+        review_retail=review_retail is True,
         _=_,
     )
+    return _finish_scan(request, response, raw, location_id)
+
+
+@router.post("/api/shelf-fill/review")
+async def shelf_fill_review(
+    request: Request,
+    _=Depends(require_role("editor")),
+    __=Depends(require_feature("shelf_fill")),
+):
+    form = await request.form()
+    raw = form.get("isbn", "")
+    try:
+        location_id = int(form.get("location_id", ""))
+        with get_db() as db:
+            _location(db, location_id)
+    except (TypeError, ValueError):
+        return _render_error(request, raw, i18n.gettext("Choose a shelf location"))
+    response = await items.manual_add(request, _=_)
+    return _finish_scan(request, response, raw, location_id)
+
+
+def _finish_scan(request, response, raw, location_id):
     context = getattr(response, "context", None) or {}
     item_id = context.get("item_id")
     status = context.get("status")
@@ -328,18 +352,18 @@ async def shelf_fill_scan(
     # to come back *here* — posting it to /api/scan would create the item
     # outside this route, so `_place_item` below would never run and the book
     # would land with no shelf position under a "Filed this session" heading.
-    if status in {"legacy_incomplete", "legacy_ambiguous"}:
+    if status in {"legacy_incomplete", "legacy_ambiguous", "retail_review"}:
         return request.app.state.templates.TemplateResponse(
             request,
             "fragments/scan_result.html",
-            {**context, "scan_action": "/api/shelf-fill/scan"},
+            {**context, "scan_action": "/api/shelf-fill/scan", "shelf_review": True},
         )
 
     # `restored` joins the set: a re-add of a trashed book is a successful
     # placement, and a status this gate does not list falls straight through
     # the whole post-processing block — the position assignment, the OOB
     # summary refresh and _render_result (G103).
-    if item_id and status in {"added", "duplicate", "restored"}:
+    if item_id and status in {"added", "duplicate", "restored", "promoted"}:
         try:
             with get_db() as db:
                 placed = _place_item(db, int(item_id), location_id)

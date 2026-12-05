@@ -5,19 +5,19 @@
 <script src="/static/vendor/zxing-browser-0.1.5.min.js"></script>
 {% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto" x-data="scanPage" data-off-modes="{{ off_scan_modes }}"
+<div class="max-w-3xl mx-auto min-w-0" x-data="scanPage" data-off-modes="{{ off_scan_modes }}"
      {% if seed_mode %}data-seed-mode="{{ seed_mode }}"{% endif %}{% if seed_code %} data-seed-code="{{ seed_code }}"{% endif %}
      {% if seed_location %}data-seed-location="{{ seed_location }}"{% endif %}
      data-status-labels='{{ status_label_sets | tojson }}'>
 
     <!-- Mode Switcher -->
-    <div class="flex flex-wrap gap-2 mb-4">
+    <div class="flex gap-2 mb-4 overflow-x-auto pb-2">
         <template x-for="m in modes" :key="m.id">
             <button @click="setMode(m.id)" type="button"
                     :class="mode === m.id
                         ? 'bg-shelf-accent text-white border-shelf-accent'
                         : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-shelf-text hover:border-shelf-accent/50'"
-                    class="border rounded-lg px-3 py-1.5 text-sm transition-colors"
+                    class="shrink-0 border rounded-lg px-3 py-2.5 text-sm transition-colors"
                     x-text="m.label">
             </button>
         </template>
@@ -36,8 +36,8 @@
     <!-- Camera Scanner -->
     <div class="mb-6">
         <button @click="toggleCamera()" type="button"
-                :class="cameraActive ? 'bg-shelf-error/20 text-shelf-error border-shelf-error/40' : 'bg-shelf-card text-shelf-muted border-shelf-border hover:text-shelf-text hover:border-shelf-accent/50'"
-                class="border rounded-lg px-4 py-2 text-sm transition-colors mb-3">
+                :class="cameraActive ? 'bg-shelf-error/20 text-shelf-error border-shelf-error/40' : 'bg-shelf-accent text-white border-shelf-accent'"
+                class="w-full sm:w-auto border rounded-xl px-5 py-3 text-base font-medium transition-colors mb-3">
             <span x-show="!cameraActive">{{ _('Scan with Camera') }}</span><span x-show="cameraActive">{{ _('Stop Camera') }}</span>
         </button>
         <div x-show="cameraActive" x-transition class="relative max-w-md mx-auto" style="display:none">
@@ -81,7 +81,7 @@
                         </span>
                     </div>
                 </template>
-                <button @click="resumeScanning()" type="button"
+                <button @click="resumeScanning()" type="button" data-scan-next
                         class="mt-2 px-6 py-2.5 bg-shelf-accent text-white rounded-lg text-sm font-medium hover:bg-shelf-accent2 transition-colors">
                     {{ _('Scan Next') }}
                 </button>
@@ -105,8 +105,27 @@
            submit button. The Default tags field is a second text field, so
            without this Enter would do nothing (tag-suggest.js stops Enter in
            the tags field itself from submitting a blank scan). #}
+        <input type="hidden" name="review_retail" value="true">
         <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">{{ _('Scan') }}</button>
-        <div class="bg-shelf-card rounded-xl border border-shelf-border p-6 mb-6">
+        <div class="bg-shelf-card rounded-xl border border-shelf-border p-4 sm:p-6 mb-6">
+            <!-- ISBN / Barcode Input (always shown) -->
+            <div class="mb-4">
+                <label for="isbn-input" class="block text-sm font-medium text-shelf-muted mb-1"
+                       x-text="barcodeLabel"></label>
+                <div class="flex flex-wrap gap-2">
+                    <input type="text" id="isbn-input" name="isbn" inputmode="numeric" autofocus autocomplete="off" enterkeyhint="go"
+                           :placeholder="barcodePlaceholder"
+                           class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
+                    <button type="submit" data-testid="scan-submit"
+                            class="px-4 py-2.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">
+                        {{ _('Scan') }}
+                    </button>
+                </div>
+                <button type="button" aria-controls="isbn-input" aria-pressed="false" data-barcode-keyboard
+                        class="mt-2 px-2 py-2 text-sm text-shelf-muted hover:text-shelf-text">
+                    {{ _('Full keyboard') }}
+                </button>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
                 <!-- Media Type (add/wishlist only) -->
@@ -185,25 +204,6 @@
                         </select>
                     </label>
                 </div>
-
-                <!-- ISBN / Barcode Input (always shown) -->
-                <div>
-                    <label for="isbn-input" class="block text-sm font-medium text-shelf-muted mb-1"
-                           x-text="barcodeLabel"></label>
-                    <div class="flex flex-wrap gap-2">
-                        <input type="text" id="isbn-input" name="isbn" inputmode="numeric" autofocus autocomplete="off" enterkeyhint="go"
-                               :placeholder="barcodePlaceholder"
-                               class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
-                        <button type="submit" data-testid="scan-submit"
-                                class="px-4 py-2.5 bg-shelf-hover text-shelf-text rounded-lg text-sm hover:bg-shelf-border transition-colors">
-                            {{ _('Scan') }}
-                        </button>
-                    </div>
-                    <button type="button" aria-controls="isbn-input" aria-pressed="false" data-barcode-keyboard
-                            class="mt-2 px-2 py-2 text-sm text-shelf-muted hover:text-shelf-text">
-                        {{ _('Full keyboard') }}
-                    </button>
-                </div>
             </div>
 
             <!-- Default tags (add/wishlist only) -->
@@ -247,6 +247,13 @@
             <p x-show="mode === 'inventory' && !location" class="text-xs text-shelf-warning mt-3" style="display:none">{{ _('Select the location you are auditing before scanning.') }}</p>
         </div>
     </form>
+
+    <!-- Scan Results -->
+    <h2 class="text-lg font-semibold mb-3"
+        x-text="resultsHeading">
+    </h2>
+    <div id="scan-results" class="space-y-3 mb-6">
+    </div>
 
     <!-- Title Search (add/wishlist only) -->
     <div x-show="mode === 'add' || mode === 'wishlist'" x-transition class="mb-6" style="display:none">
@@ -304,14 +311,9 @@
         </div>
     </div>
 
-    <!-- Scan Results -->
-    <h2 class="text-lg font-semibold mb-3"
-        x-text="resultsHeading">
-    </h2>
-    <div id="scan-results" class="space-y-3">
-    </div>
 </div>
 
+<script src="/static/js/retail-review.js"></script>
 <script src="/static/js/barcode-keyboard.js"></script>
 <script src="/static/js/scanner-engine.js"></script>
 <script src="/static/js/scan.js"></script>

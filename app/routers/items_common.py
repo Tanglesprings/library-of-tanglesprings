@@ -30,7 +30,7 @@ from app.database import get_db, get_setting
 from app.services import audnexus, covers, detect, googlebooks, hardcover, national, openlibrary, provider_result
 from app.services import cover_queue
 from app.services import authors as authors_svc
-from app.services import scan_outcome, title_lookup, upcitemdb
+from app.services import scan_outcome, title_lookup, title_match, upcitemdb
 from app.services import upc as upc_svc
 from app.services import isbn as isbn_svc
 from app.services.item_write import ItemValueError, insert_item, update_item_fields
@@ -412,7 +412,25 @@ def _upc_lookup_error(request, templates, upc_norm: str, media_type: str, mode: 
     )
 
 
-async def _scan_upc(request: Request, templates, upc_code: str, media_type: str, location_id: int | None, platform: str | None = None, mode: str = "add"):
+def _retail_review(request, templates, barcode, title, media_type, location_id,
+                   platform, mode, defaults, lookup_status=None):
+    locations = _manual_form_locations()
+    return templates.TemplateResponse(
+        request, "fragments/scan_result.html",
+        {
+            "status": "retail_review", "isbn": barcode, "title": title,
+            "media_type": media_type, "media_types": {
+                key: label for key, label in MEDIA_TYPES.items() if key != "magazine"
+            },
+            "location_id": location_id, "locations": locations, "platform": platform,
+            "mode": mode, "review_tags": defaults["tags"],
+            "review_reading_status": defaults["reading_status"],
+            "lookup_status": lookup_status,
+        },
+    )
+
+
+async def _scan_upc(request: Request, templates, upc_code: str, media_type: str, location_id: int | None, platform: str | None = None, mode: str = "add", *, review: dict | None = None):
     """Handle UPC barcode scan — look up via UPC Item DB + TMDb (or IGDB for games)."""
     upc_norm = upc_svc.normalize_barcode(upc_code)
     # upc_norm goes to UPC Item DB / TMDb as scanned; upc_key is the canonical
@@ -489,7 +507,7 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
         return await _scan_upc_game(
             request, templates, upc_norm, product, location_id, platform, mode,
             detect_reason=detect_reason, detect_overrode=detect_overrode,
-            product_result=product_result,
+            product_result=product_result, review=review,
         )
 
     # A recognised console: file it, ask nobody. The ladder below climbs to
@@ -518,7 +536,8 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
     # which normalises to no queries at all. That is a not_found, not an index
     # error on queries[0].
     queries: list[str] = upcitemdb.search_queries((product or {}).get("title") or "")
-    if queries and tmdb_key and not no_metadata_provider and not is_hardware:
+    if (queries and tmdb_key and not no_metadata_provider and not is_hardware
+            and (review is None or detection.signal != "none")):
         # No transport handler here, deliberately: `tmdb.lookup_by_title`
         # returns `transport_failed` as a `ProviderResult`, never a raise, so
         # a handler here would be dead code that reads as live (`G47`). A TMDb
@@ -538,6 +557,15 @@ async def _scan_upc(request: Request, templates, upc_code: str, media_type: str,
                 )
             if tmdb_result.found:
                 metadata = tmdb_result.payload
+
+    if review is not None and (
+        metadata is None or not title_match.titles_match_exactly(queries[0], metadata.get("title"))
+    ):
+        return _retail_review(
+            request, templates, upc_norm, queries[0] if queries else "",
+            media_type if detection.signal not in {"none", "hardware"} else "", location_id,
+            platform, mode, review, scan_outcome.not_found_status(product_result) if not queries else None,
+        )
 
     if not queries:
         # A 429 on the *product* lookup lands here, not on the ladder below:
@@ -713,7 +741,7 @@ async def _first_hit(queries, search):
     return provider_result.combine(results, provider="ladder"), None
 
 
-async def _scan_upc_game(request: Request, templates, upc_norm: str, product: dict | None, location_id: int | None, platform: str | None = None, mode: str = "add", detect_reason: str = "", detect_overrode: bool = False, product_result: provider_result.ProviderResult | None = None):
+async def _scan_upc_game(request: Request, templates, upc_norm: str, product: dict | None, location_id: int | None, platform: str | None = None, mode: str = "add", detect_reason: str = "", detect_overrode: bool = False, product_result: provider_result.ProviderResult | None = None, *, review: dict | None = None):
     """Handle UPC scan for video games: the caller's product record → IGDB.
 
     `product` is the UPC Item DB record `_scan_upc` already fetched. This
@@ -730,6 +758,12 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
     # Step 1: normalise the retail title into a search ladder. Same ladder as
     # the film path, from the same record.
     queries = upcitemdb.search_queries((product or {}).get("title") or "")
+
+    if not queries and review is not None:
+        return _retail_review(
+            request, templates, upc_norm, "", "video_game", location_id, platform,
+            mode, review, scan_outcome.not_found_status(product_result),
+        )
 
     if not queries:
         # The film branch's twin: a product-lookup 429 leaves no title, so this
@@ -781,6 +815,13 @@ async def _scan_upc_game(request: Request, templates, upc_norm: str, product: di
     # title), so found-wins would file every IGDB failure as a clean hit.
     # No `has_provider`: a video game always has IGDB.
     enrich_status = scan_outcome.enrich_status(igdb_result)
+
+    if review is not None and (
+        metadata is None or not title_match.titles_match_exactly(queries[0], metadata.get("title"))
+    ):
+        return _retail_review(
+            request, templates, upc_norm, queries[0], "video_game", location_id, platform, mode, review,
+        )
 
     # Save item — with IGDB metadata if found, otherwise the cleaned UPC title
     source = "igdb" if metadata else "upc"

@@ -642,3 +642,77 @@ class TestShelfFillScanPassesDefaultTags:
 
         assert filed.status_code == 200
         assert db.execute("SELECT COUNT(*) FROM tags").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("shelf_fill_review", [False, True])
+def test_retail_review_saves_the_confirmed_format_and_keeps_session_defaults(
+    editor_client, db, monkeypatch, shelf_fill_review,
+):
+    barcode = "085391163121"
+    shelf = location_svc.create_location(db, "Science Fiction")
+    db.commit()
+    lookup = AsyncMock(return_value=provider_result.found(
+        "upcitemdb", {"title": "An Older Paperback", "category": None},
+    ))
+    monkeypatch.setattr(upcitemdb, "lookup", lookup)
+    scan_path = "/api/shelf-fill/scan" if shelf_fill_review else "/api/scan"
+    save_path = "/api/shelf-fill/review" if shelf_fill_review else "/api/items/manual"
+
+    review = editor_client.post(scan_path, data={
+        "isbn": barcode, "location_id": shelf, "media_type": "auto",
+        "tags": "Science Fiction", "review_retail": "true",
+    })
+    assert review.status_code == 200
+    assert 'data-scan-status="retail_review"' in review.text
+    assert 'value="An Older Paperback"' in review.text
+    assert 'value="Science Fiction"' in review.text
+    assert 'value="" selected' in review.text
+    assert not db.execute("SELECT id FROM items").fetchone()
+
+    data = {
+        "isbn": barcode, "location_id": shelf, "media_type": "book",
+        "title": "The Older Paperback", "authors": "A. Writer",
+        "tags": "Science Fiction", "retail_review": "true",
+    }
+    saved = editor_client.post(save_path, data=data)
+    assert saved.status_code == 200
+    assert f'data-scan-status="{"moved" if shelf_fill_review else "added"}"' in saved.text
+    item = db.execute("SELECT id, title, authors, media_type, upc, location_id FROM items").fetchone()
+    assert tuple(item)[1:] == ("The Older Paperback", "A. Writer", "book", "0085391163121", shelf)
+    tag = db.execute("SELECT name FROM tags JOIN item_tags ON tags.id=tag_id WHERE item_id=?", (item["id"],)).fetchone()
+    assert tag["name"] == "Science Fiction"
+    if shelf_fill_review:
+        copy = db.execute("SELECT position_order FROM item_copies WHERE item_id=?", (item["id"],)).fetchone()
+        assert copy["position_order"] == 1
+
+    # Resubmitting the same physical barcode with a different format cannot
+    # create another item, and confirming never repeats the network lookup.
+    repeated = editor_client.post(save_path, data={**data, "media_type": "dvd"})
+    assert repeated.status_code == 200
+    assert db.execute("SELECT count(*) FROM items").fetchone()[0] == 1
+    lookup.assert_awaited_once()
+
+
+@pytest.mark.parametrize("provider_title,expected", [
+    ("An Example Film", "added"),
+    ("An Example Film II", "retail_review"),
+])
+def test_retail_scan_only_files_a_matching_enriched_title(
+    editor_client, db, monkeypatch, provider_title, expected,
+):
+    from app.services import tmdb
+
+    monkeypatch.setenv("TMDB_API_KEY", "0123456789abcdef0123456789abcdef")
+    monkeypatch.setattr(upcitemdb, "lookup", AsyncMock(return_value=provider_result.found(
+        "upcitemdb", {"title": "An Example Film [DVD]", "category": None},
+    )))
+    monkeypatch.setattr(tmdb, "lookup_by_title", AsyncMock(return_value=provider_result.found(
+        "tmdb", {"title": provider_title, "description": "A film"},
+    )))
+
+    response = editor_client.post("/api/scan", data={
+        "isbn": "085391163121", "media_type": "auto", "review_retail": "true",
+    })
+    assert response.status_code == 200
+    assert f'data-scan-status="{expected}"' in response.text
+    assert db.execute("SELECT count(*) FROM items").fetchone()[0] == (expected == "added")
