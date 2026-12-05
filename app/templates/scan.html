@@ -191,7 +191,7 @@
                     <label for="isbn-input" class="block text-sm font-medium text-shelf-muted mb-1"
                            x-text="barcodeLabel"></label>
                     <div class="flex flex-wrap gap-2">
-                        <input type="text" id="isbn-input" name="isbn" autofocus autocomplete="off" enterkeyhint="go"
+                        <input type="text" id="isbn-input" name="isbn" inputmode="numeric" autofocus autocomplete="off" enterkeyhint="go"
                                :placeholder="barcodePlaceholder"
                                class="flex-1 min-w-36 bg-shelf-bg border border-shelf-border rounded-lg px-3 py-2.5 text-shelf-text text-lg font-mono focus:ring-2 focus:ring-shelf-accent focus:border-transparent outline-hidden placeholder-shelf-muted/50">
                         <button type="submit" data-testid="scan-submit"
@@ -199,6 +199,10 @@
                             {{ _('Scan') }}
                         </button>
                     </div>
+                    <button type="button" aria-controls="isbn-input" aria-pressed="false" data-barcode-keyboard
+                            class="mt-2 px-2 py-2 text-sm text-shelf-muted hover:text-shelf-text">
+                        {{ _('Full keyboard') }}
+                    </button>
                 </div>
             </div>
 
@@ -308,6 +312,7 @@
     </div>
 </div>
 
+<script src="/static/js/barcode-keyboard.js"></script>
 <script src="/static/js/scanner-engine.js"></script>
 <script src="/static/js/scan.js"></script>
 <script src="/static/js/tag-suggest.js"></script>
