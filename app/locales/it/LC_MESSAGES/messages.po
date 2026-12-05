@@ -4416,3 +4416,72 @@ msgstr[1] "%(num)s elementi sono nel cestino da più del periodo di conservazion
 msgid "Review expired items"
 msgstr "Rivedi gli elementi scaduti"
 
+#: app/templates/fragments/retail_review.html:4
+msgid "Review needed"
+msgstr "Da verificare"
+
+#: app/templates/fragments/retail_review.html:5
+msgid "Review barcode match"
+msgstr "Verifica la corrispondenza del codice a barre"
+
+#: app/templates/fragments/retail_review.html:5
+msgid "Identify this item"
+msgstr "Identifica questo elemento"
+
+#: app/templates/fragments/retail_review.html:7
+msgid "The retail listing supplied a title. Check the title and format before saving."
+msgstr "La scheda del prodotto ha fornito un titolo. Verifica titolo e formato prima di salvare."
+
+#: app/templates/fragments/retail_review.html:8
+msgid "Barcode lookup is rate-limited. Enter the details from the item or try again later."
+msgstr "La ricerca per codice a barre ha raggiunto il limite di richieste. Inserisci i dati dell'elemento o riprova più tardi."
+
+#: app/templates/fragments/retail_review.html:9
+msgid "Barcode lookup is temporarily unavailable. Enter the details from the item or try again later."
+msgstr "La ricerca per codice a barre è temporaneamente indisponibile. Inserisci i dati dell'elemento o riprova più tardi."
+
+#: app/templates/fragments/retail_review.html:10
+msgid "No title was found. Enter the details from the item."
+msgstr "Nessun titolo trovato. Inserisci i dati dell'elemento."
+
+#: app/templates/fragments/retail_review.html:29
+msgid "Choose a format"
+msgstr "Scegli un formato"
+
+#: app/templates/fragments/retail_review.html:36
+msgid "Author / creator"
+msgstr "Autore / creatore"
+
+#: app/templates/fragments/retail_review.html:44
+msgid "More details"
+msgstr "Altri dettagli"
+
+#: app/templates/fragments/retail_review.html:60
+msgid "e.g. Science Fiction; Fantasy"
+msgstr "es. Fantascienza; Fantasy"
+
+#: app/templates/fragments/retail_review.html:75
+msgid "Cover photo"
+msgstr "Foto della copertina"
+
+#: app/templates/fragments/retail_review.html:86
+msgid "Save to Wishlist"
+msgstr "Salva nella lista dei desideri"
+
+#: app/templates/fragments/retail_review.html:86
+msgid "Save item"
+msgstr "Salva elemento"
+
+#: app/routers/shelf_fill.py:341
+msgid "Choose a shelf location"
+msgstr "Scegli la posizione sullo scaffale"
+
+#: app/templates/fragments/scan_result.html:268
+#: app/templates/fragments/shelf_fill_result.html:15
+msgid "Edit details"
+msgstr "Modifica dettagli"
+
+#: app/templates/shelf_fill.html:11
+msgid "How Shelf Fill works"
+msgstr "Come funziona il riempimento dello scaffale"
+

@@ -4405,3 +4405,72 @@ msgstr[0] ""
 msgid "Review expired items"
 msgstr ""
 
+#: app/templates/fragments/retail_review.html:4
+msgid "Review needed"
+msgstr "需要核对"
+
+#: app/templates/fragments/retail_review.html:5
+msgid "Review barcode match"
+msgstr "核对条码匹配结果"
+
+#: app/templates/fragments/retail_review.html:5
+msgid "Identify this item"
+msgstr "识别此条目"
+
+#: app/templates/fragments/retail_review.html:7
+msgid "The retail listing supplied a title. Check the title and format before saving."
+msgstr "商品资料提供了标题。保存前请核对标题和格式。"
+
+#: app/templates/fragments/retail_review.html:8
+msgid "Barcode lookup is rate-limited. Enter the details from the item or try again later."
+msgstr "条码查询已达到频率上限。请填写条目资料或稍后重试。"
+
+#: app/templates/fragments/retail_review.html:9
+msgid "Barcode lookup is temporarily unavailable. Enter the details from the item or try again later."
+msgstr "条码查询暂时不可用。请填写条目资料或稍后重试。"
+
+#: app/templates/fragments/retail_review.html:10
+msgid "No title was found. Enter the details from the item."
+msgstr "未找到标题。请填写条目资料。"
+
+#: app/templates/fragments/retail_review.html:29
+msgid "Choose a format"
+msgstr "选择格式"
+
+#: app/templates/fragments/retail_review.html:36
+msgid "Author / creator"
+msgstr "作者／创作者"
+
+#: app/templates/fragments/retail_review.html:44
+msgid "More details"
+msgstr "更多详情"
+
+#: app/templates/fragments/retail_review.html:60
+msgid "e.g. Science Fiction; Fantasy"
+msgstr "例如：科幻; 奇幻"
+
+#: app/templates/fragments/retail_review.html:75
+msgid "Cover photo"
+msgstr "封面照片"
+
+#: app/templates/fragments/retail_review.html:86
+msgid "Save to Wishlist"
+msgstr "保存到愿望清单"
+
+#: app/templates/fragments/retail_review.html:86
+msgid "Save item"
+msgstr "保存条目"
+
+#: app/routers/shelf_fill.py:341
+msgid "Choose a shelf location"
+msgstr "选择书架位置"
+
+#: app/templates/fragments/scan_result.html:268
+#: app/templates/fragments/shelf_fill_result.html:15
+msgid "Edit details"
+msgstr "编辑详情"
+
+#: app/templates/shelf_fill.html:11
+msgid "How Shelf Fill works"
+msgstr "书架录入说明"
+
