@@ -36,6 +36,23 @@ body { background-color: var(--color-shelf-bg); color: var(--color-shelf-text); 
 .library-cover h1 { font: 700 clamp(1.8rem, 4vw, 3rem)/1.03 Georgia, serif; }
 .library-cover p { margin-top: 0.45rem; color: #485047; }
 .library-cover a { color: #722a36; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+.library-constitution {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-block: 1.25rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--color-shelf-border);
+    border-inline-start: 3px solid var(--color-shelf-accent2);
+    border-radius: 0.25rem;
+    background: var(--color-shelf-card);
+    color: var(--color-shelf-accent2);
+    font: 700 clamp(1.125rem, 3vw, 1.5rem)/1.2 Georgia, serif;
+}
+.library-constitution:hover { background: var(--color-shelf-hover); }
+.library-constitution:focus-visible { outline: 2px solid var(--color-shelf-accent2); outline-offset: 3px; }
+.library-constitution span:first-child { text-decoration: underline; text-underline-offset: 0.18em; }
 .library-guest-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .library-guest-form label { flex: 1 1 10rem; font-size: 0.875rem; }
 .library-guest-form input { display: block; width: 100%; margin-top: 0.25rem; padding: 0.5rem; background: var(--color-shelf-bg); border: 1px solid var(--color-shelf-border); border-radius: 0.35rem; }
