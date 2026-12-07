@@ -7,3 +7,6 @@
 
     reverse_proxy library:18888
 }
+
+# Site fragments persist in Caddy's existing config volume across releases.
+import /config/sites.d/*.caddy
